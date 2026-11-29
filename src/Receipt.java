@@ -10,7 +10,7 @@ public class Receipt {
 
     public String generateReceipt() {
         // Paid orders (seen by the administrator) say "Paid"; a fresh order still says to pay at the counter
-        String status = order.getPayment().isConfirmed() ? "Paid" : "Unpaid - pay at the counter";
+        String status = order.isCancelled() ? "Cancelled" : order.getPayment().isConfirmed() ? "Paid" : "Unpaid - pay at the counter";
         return build(order.numberText(), order.getOrderDate(), order.getItems(), order.getPayment().getMethod(),
                 order.getTotalAmount(), status);
     }

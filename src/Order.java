@@ -4,11 +4,12 @@ import java.util.List;
 
 public class Order {
     public enum Status {
-        PENDING("Pending"), PREPARING("Preparing"), READY("Ready"), SERVED("Served");
+        PENDING("Pending"), PREPARING("Preparing"), READY("Ready"), SERVED("Served"), CANCELLED("Cancelled");
         private final String label;
         Status(String label) { this.label = label; }
         public String label() { return label; }
-        public Status next() { return ordinal() + 1 < values().length ? values()[ordinal() + 1] : null; }
+        /** The next step in the order flow. Served and Cancelled are the end of the line. */
+        public Status next() { return this == SERVED || this == CANCELLED ? null : values()[ordinal() + 1]; }
     }
 
     private final int orderNumber;
@@ -46,6 +47,15 @@ public class Order {
         status = n;
         return true;
     }
+
+    /** An order that was never paid can be cancelled (for example when the customer walks away). */
+    public boolean cancel() {
+        if (status != Status.PENDING || payment.isConfirmed()) return false;
+        status = Status.CANCELLED;
+        return true;
+    }
+
+    public boolean isCancelled() { return status == Status.CANCELLED; }
 
     public String itemsSummary() {
         StringBuilder sb = new StringBuilder();

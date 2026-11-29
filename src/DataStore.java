@@ -9,16 +9,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * In-memory data shared by the customer, staff and administrator screens.
- * Orders are also saved to "sipsync_orders.txt" (in the folder the app runs from) so the sales
- * history is still there the next time the kiosk is opened. Delete that file to start fresh.
+ * Data shared by the customer, staff and administrator screens.
+ * It is kept in memory and also saved to two files in the folder the app runs from:
+ *   sipsync_orders.txt  - every order (so the sales history is still there next time)
+ *   sipsync_menu.txt    - the menu (added items, prices, availability)
+ * Changes are saved right away when staff or the administrator act, again every 2 seconds as a safety net,
+ * and once more when the app closes. Delete a file to start fresh (without the menu file the default menu returns).
  */
 public final class DataStore {
     public static final String[] CATEGORIES = {"Coffee", "Non-Coffee", "Frappes", "Snacks", "Signature Drinks"};
     private static final DataStore INSTANCE = new DataStore();
 
     private final Path file = Paths.get("sipsync_orders.txt");
+    private final Path menuFile = Paths.get("sipsync_menu.txt");
+    private final Object ioLock = new Object();   // only one thread writes the files at a time
     private String lastSaved = "";
+    private String lastSavedMenu = "";
 
     private final List<MenuItem> menu = new ArrayList<>();
     private final List<Order> orders = new ArrayList<>();
@@ -51,6 +57,7 @@ public final class DataStore {
         add("Pixel Mocha", "Signature Drinks", 130, "pixel-mocha");
         add("Digital Matcha", "Signature Drinks", 140, "digital-matcha");
 
+        loadMenu();
         load();
 
         // Save changes (payment confirmed, status changed...) every couple of seconds and when the app closes.
@@ -71,9 +78,13 @@ public final class DataStore {
 
     public synchronized List<MenuItem> getMenu() { return new ArrayList<>(menu); }
 
-    public synchronized MenuItem addMenuItem(String name, String category, double price, String imageFile) {
-        MenuItem m = new MenuItem(nextItemId++, name, category, price, imageFile);
-        menu.add(m);
+    public MenuItem addMenuItem(String name, String category, double price, String imageFile) {
+        MenuItem m;
+        synchronized (this) {
+            m = new MenuItem(nextItemId++, name, category, price, imageFile);
+            menu.add(m);
+        }
+        save();
         return m;
     }
 
@@ -130,20 +141,71 @@ public final class DataStore {
         return sb.toString();
     }
 
-    /** Writes the orders to the file (only when something changed). */
+    private synchronized String menuSnapshot() {
+        StringBuilder sb = new StringBuilder();
+        for (MenuItem m : menu) {
+            sb.append(m.getItemId())
+                    .append('\t').append(clean(m.getName()))
+                    .append('\t').append(clean(m.getCategory()))
+                    .append('\t').append(m.getPrice())
+                    .append('\t').append(m.isAvailable() ? "1" : "0")
+                    .append('\t').append(clean(m.getImageFile()))
+                    .append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static void writeAtomic(Path target, String text) throws IOException {
+        Path tmp = Paths.get(target.toString() + ".tmp");
+        Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Writes the orders and the menu to their files (only the one that changed). */
     public void save() {
-        try {
-            String s;
-            synchronized (this) {
-                s = snapshot();
-                if (s.equals(lastSaved)) return;
+        synchronized (ioLock) {
+            try {
+                String orderText, menuText;
+                synchronized (this) {
+                    orderText = snapshot();
+                    menuText = menuSnapshot();
+                }
+                if (!orderText.equals(lastSaved)) {
+                    writeAtomic(file, orderText);
+                    lastSaved = orderText;
+                }
+                if (!menuText.equals(lastSavedMenu)) {
+                    writeAtomic(menuFile, menuText);
+                    lastSavedMenu = menuText;
+                }
+            } catch (Exception e) {
+                System.err.println("Could not save data: " + e.getMessage());
             }
-            Path tmp = Paths.get(file.toString() + ".tmp");
-            Files.write(tmp, s.getBytes(StandardCharsets.UTF_8));
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            synchronized (this) { lastSaved = s; }
+        }
+    }
+
+    /** Replaces the default menu with the saved one, if there is a saved menu that can be read. */
+    private void loadMenu() {
+        if (!Files.exists(menuFile)) return;
+        try {
+            List<MenuItem> loaded = new ArrayList<>();
+            int maxId = 0;
+            for (String line : Files.readAllLines(menuFile, StandardCharsets.UTF_8)) {
+                if (line.isEmpty()) continue;
+                String[] f = line.split("\t", -1);
+                int id = Integer.parseInt(f[0]);
+                MenuItem m = new MenuItem(id, f[1], f[2], Double.parseDouble(f[3]), f[5].isEmpty() ? null : f[5]);
+                m.setAvailability(f[4].equals("1"));
+                loaded.add(m);
+                maxId = Math.max(maxId, id);
+            }
+            if (loaded.isEmpty()) return;
+            menu.clear();
+            menu.addAll(loaded);
+            nextItemId = maxId + 1;
+            lastSavedMenu = menuSnapshot();
         } catch (Exception e) {
-            System.err.println("Could not save orders: " + e.getMessage());
+            System.err.println("Could not read the saved menu, using the default menu: " + e.getMessage());
         }
     }
 
@@ -196,8 +258,10 @@ public final class DataStore {
         if (date == null || items.isEmpty()) return;
         Order o = new Order(no, items, method, date);
         if (confirmed) o.getPayment().confirmPayment();
-        Order.Status target = Order.Status.valueOf(status);
-        for (int i = 0; i < 5 && o.getStatus() != target; i++) if (!o.updateStatus()) break;
+        Order.Status target;
+        try { target = Order.Status.valueOf(status); } catch (IllegalArgumentException e) { target = Order.Status.PENDING; }
+        if (target == Order.Status.CANCELLED) o.cancel();
+        else for (int i = 0; i < 5 && o.getStatus() != target; i++) if (!o.updateStatus()) break;
         orders.add(o);
         nextOrderNo = Math.max(nextOrderNo, no + 1);
     }

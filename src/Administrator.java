@@ -9,8 +9,8 @@ public class Administrator extends User {
     public MenuItem manageMenu(String name, String category, double price, String imageFile) {
         return DataStore.get().addMenuItem(name, category, price, imageFile);
     }
-    public void updatePrice(MenuItem m, double price) { m.updatePrice(price); }
-    public void updateAvailability(MenuItem m, boolean available) { m.setAvailability(available); }
+    public void updatePrice(MenuItem m, double price) { m.updatePrice(price); DataStore.get().save(); }
+    public void updateAvailability(MenuItem m, boolean available) { m.setAvailability(available); DataStore.get().save(); }
 
     public DailySalesSummary viewDailySales() {
         DailySalesSummary s = new DailySalesSummary(LocalDate.now());

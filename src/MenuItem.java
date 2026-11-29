@@ -2,8 +2,8 @@ public class MenuItem {
     private final int itemId;
     private String name;
     private String category;
-    private double price;
-    private boolean isAvailable = true;
+    private volatile double price;
+    private volatile boolean isAvailable = true;
     private String imageFile;
 
     public MenuItem(int itemId, String name, String category, double price, String imageFile) {

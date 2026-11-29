@@ -7,3 +7,5 @@ out/
 *.iml
 sipsync_orders.txt
 sipsync_orders.txt.tmp
+sipsync_menu.txt
+sipsync_menu.txt.tmp

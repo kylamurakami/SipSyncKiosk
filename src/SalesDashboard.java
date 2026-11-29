@@ -46,6 +46,8 @@ public class SalesDashboard extends JPanel {
     private static final Color[] PALETTE = {
             new Color(0x5A2530), new Color(0xC4956A), new Color(0x8D6E63),
             new Color(0xE0A458), new Color(0x7A9E7E), new Color(0xD9B99B)};
+    /** Items are totalled by name AND category, so two different items that share a name do not merge. */
+    private static final char KEY_SEP = '\u0001';
     private static final Color BAR = new Color(0xC4956A);
     private static final Color GRID = new Color(0xD9C3B0);
     private static final Color GOOD = new Color(0x2E7D32);
@@ -359,7 +361,7 @@ public class SalesDashboard extends JPanel {
             if (o.getPayment().isConfirmed()) {
                 allPaid.add(o);
                 if (inRange) paid.add(o);
-            } else if (inRange) {
+            } else if (inRange && !o.isCancelled()) {
                 unpaid++;
             }
         }
@@ -377,7 +379,7 @@ public class SalesDashboard extends JPanel {
             hours[o.getOrderDate().getHour()] += o.getTotalAmount();
             for (OrderItem oi : o.getItems()) {
                 double sub = oi.calculateSubtotal();
-                double[] a = items.computeIfAbsent(oi.getItem().getName(), k -> new double[2]);
+                double[] a = items.computeIfAbsent(oi.getItem().getName() + KEY_SEP + oi.getItem().getCategory(), k -> new double[2]);
                 a[0] += oi.getQuantity();
                 a[1] += sub;
                 cats.merge(oi.getItem().getCategory(), sub, Double::sum);
@@ -390,15 +392,16 @@ public class SalesDashboard extends JPanel {
             Row r = new Row();
             r.name = m.getName();
             r.category = m.getCategory();
-            double[] a = items.remove(m.getName());
+            double[] a = items.remove(m.getName() + KEY_SEP + m.getCategory());
             if (a != null) { r.qty = (int) a[0]; r.sales = a[1]; }
             rows.add(r);
         }
         // items that were sold earlier but are no longer on the menu still count
         for (Map.Entry<String, double[]> e : items.entrySet()) {
             Row r = new Row();
-            r.name = e.getKey();
-            r.category = "(removed)";
+            int cut = e.getKey().indexOf(KEY_SEP);
+            r.name = e.getKey().substring(0, cut);
+            r.category = e.getKey().substring(cut + 1) + " (removed)";
             r.qty = (int) e.getValue()[0];
             r.sales = e.getValue()[1];
             rows.add(r);

@@ -17,6 +17,7 @@ public class StaffFrame extends JFrame {
     private final JTextArea detail = new JTextArea();
     private final Theme.Btn confirmBtn = new Theme.Btn("Confirm Payment");
     private final Theme.Btn statusBtn = new Theme.Btn("Update Status");
+    private final Theme.Btn cancelBtn = Theme.Btn.outline("Cancel Order");
     private final JLabel hint = Theme.label(" ", Font.PLAIN, 14, Theme.MOCHA);
     private final List<Order> shown = new ArrayList<>();
     private String filter = "All";
@@ -39,7 +40,7 @@ public class StaffFrame extends JFrame {
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         chips.setOpaque(false);
         ButtonGroup g = new ButtonGroup();
-        for (String f : new String[]{"All", "Pending", "Preparing", "Ready", "Served"}) {
+        for (String f : new String[]{"All", "Pending", "Preparing", "Ready", "Served", "Cancelled"}) {
             Theme.Chip c = new Theme.Chip(f);
             c.setFont(Theme.font(Font.BOLD, 16));
             if (f.equals("All")) c.setSelected(true);
@@ -79,8 +80,10 @@ public class StaffFrame extends JFrame {
         actions.setOpaque(false);
         confirmBtn.addActionListener(e -> confirmPayment());
         statusBtn.addActionListener(e -> advanceStatus());
+        cancelBtn.addActionListener(e -> cancelOrder());
         actions.add(confirmBtn);
         actions.add(statusBtn);
+        actions.add(cancelBtn);
         actions.add(hint);
         body.add(actions, BorderLayout.SOUTH);
         add(body, BorderLayout.CENTER);
@@ -127,6 +130,7 @@ public class StaffFrame extends JFrame {
             detail.setText(shown.isEmpty() ? "No orders yet.\n\nNew orders from the customer kiosk will appear here." : "Select an order to see its details.");
             confirmBtn.setEnabled(false);
             statusBtn.setEnabled(false);
+            cancelBtn.setEnabled(false);
             statusBtn.setText("Update Status");
             hint.setText(" ");
             return;
@@ -134,11 +138,14 @@ public class StaffFrame extends JFrame {
         detail.setText(new Receipt(o).generateReceipt());
         detail.setCaretPosition(0);
         boolean paid = o.getPayment().isConfirmed();
-        confirmBtn.setEnabled(!paid);
+        boolean cancelled = o.isCancelled();
+        confirmBtn.setEnabled(!paid && !cancelled);
+        cancelBtn.setEnabled(!paid && o.getStatus() == Order.Status.PENDING);
         Order.Status next = o.getStatus().next();
         statusBtn.setEnabled(next != null);
-        statusBtn.setText(next == null ? "Order Served" : "Mark as " + next.label());
-        hint.setText(!paid ? "Check the payment at the counter, then click Confirm Payment."
+        statusBtn.setText(cancelled ? "Order Cancelled" : next == null ? "Order Served" : "Mark as " + next.label());
+        hint.setText(cancelled ? "This order was cancelled and is not counted in sales."
+                : !paid ? "Check the payment at the counter, then click Confirm Payment. Cancel the order if the customer leaves without paying."
                 : next == null ? "This order is complete." : " ");
     }
 
@@ -148,6 +155,18 @@ public class StaffFrame extends JFrame {
         if (Theme.confirm(this, "Confirm payment?", "Order " + o.numberText() + " - " + o.getPayment().getMethod()
                 + " - " + Theme.peso(o.getTotalAmount()) + "<br><br>Only confirm after you have checked the payment.", "Confirm", "Cancel")) {
             staff.confirmPayment(o);
+            refresh(true);
+        }
+    }
+
+    private void cancelOrder() {
+        Order o = selected();
+        if (o == null) return;
+        if (Theme.confirm(this, "Cancel this order?", "Order " + o.numberText() + " - " + Theme.peso(o.getTotalAmount())
+                + "<br><br>Only cancel an order the customer has not paid for. A cancelled order cannot be paid or prepared.", "Cancel Order", "Keep")) {
+            if (!staff.cancelOrder(o)) {
+                Theme.info(this, "Cannot cancel", "Only unpaid orders that have not been started can be cancelled.");
+            }
             refresh(true);
         }
     }
