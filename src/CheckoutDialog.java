@@ -64,7 +64,21 @@ public class CheckoutDialog extends JDialog {
         Theme.Btn back = Theme.Btn.outline("Back to Cart");
         back.addActionListener(e -> dispose());
         confirm.setEnabled(false);
-        confirm.addActionListener(e -> { placed = customer.placeOrder(method); dispose(); });
+        confirm.addActionListener(e -> {
+            try {
+                placed = customer.placeOrder(method);
+                dispose();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Could not place order:\n" + ex.getMessage(),
+                        "Order Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
+        });
         b.add(back);
         b.add(confirm);
         bottom.add(b, BorderLayout.EAST);
