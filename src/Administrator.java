@@ -11,6 +11,7 @@ public class Administrator extends User {
     }
     public void updatePrice(MenuItem m, double price) { m.updatePrice(price); DataStore.get().save(); }
     public void updateAvailability(MenuItem m, boolean available) { m.setAvailability(available); DataStore.get().save(); }
+    public void deleteItem(MenuItem m) { DataStore.get().deleteMenuItem(m); }
 
     public DailySalesSummary viewDailySales() {
         DailySalesSummary s = new DailySalesSummary(LocalDate.now());
