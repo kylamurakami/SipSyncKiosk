@@ -545,6 +545,7 @@ public class SalesDashboard extends JPanel {
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File f = fc.getSelectedFile();
         if (!f.getName().toLowerCase().endsWith(".csv")) f = new File(f.getParentFile(), f.getName() + ".csv");
+        boolean ok = false;
         try (PrintWriter w = new PrintWriter(f, StandardCharsets.UTF_8)) {
             w.println("SipSync Cafe - Sales Report");
             w.println("Period," + csv(periodText(lastFrom, lastTo)));
@@ -558,10 +559,13 @@ public class SalesDashboard extends JPanel {
                         + String.format(Locale.US, "%.2f", r.sales) + ","
                         + String.format(Locale.US, "%.1f", lastTotal <= 0 ? 0 : r.sales / lastTotal * 100));
             }
-            Theme.info(this, "Report saved", "Saved to " + f.getName());
+            ok = !w.checkError();   // flushes what was written and reports any write error
         } catch (IOException ex) {
-            Theme.info(this, "Could not save", "The report could not be saved. Try a different folder.");
+            ok = false;
         }
+        // The file is closed (fully written) before any message appears, so it is safe to open it right away.
+        if (ok) Theme.info(this, "Report saved", "Saved to " + f.getName());
+        else Theme.info(this, "Could not save", "The report could not be saved. Close the file if it is open in Excel, or try a different folder.");
     }
 
     // ------------------------------------------------------------ helper panel

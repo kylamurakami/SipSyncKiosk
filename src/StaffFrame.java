@@ -100,7 +100,8 @@ public class StaffFrame extends JFrame {
     }
 
     private void refresh(boolean force) {
-        List<Order> all = staff.viewIncomingOrders();
+        List<Order> all = new ArrayList<>(staff.viewIncomingOrders());
+        all.sort((a, b) -> Integer.compare(b.getOrderNumber(), a.getOrderNumber()));   // newest order on top
         StringBuilder sig = new StringBuilder(filter);
         for (Order o : all) sig.append(o.getOrderNumber()).append(o.getStatus()).append(o.getPayment().isConfirmed());
         if (!force && sig.toString().equals(lastSignature)) return;

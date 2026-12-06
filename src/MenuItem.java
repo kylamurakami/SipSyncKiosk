@@ -27,4 +27,7 @@ public class MenuItem {
     /** Everything except Snacks can be customized (size, temperature, milk, sweetness, add-ons). */
     public boolean isDrink() { return !category.equals("Snacks"); }
     public boolean isFrappe() { return category.equals("Frappes"); }
+
+    /** French Fries come in a choice of flavor (see Customization.FLAVORS). */
+    public boolean hasFlavors() { return name.equalsIgnoreCase("French Fries"); }
 }

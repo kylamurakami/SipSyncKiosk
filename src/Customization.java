@@ -6,6 +6,7 @@ public class Customization {
     public static final Map<String, Double> ADD_ONS = new LinkedHashMap<>();
     public static final String[] TEMPERATURES = {"Hot", "Iced"};
     public static final String[] SWEETNESS = {"0%", "25%", "50%", "75%", "100%"};
+    public static final String[] FLAVORS = {"Barbecue", "Cheese", "Sour Cream"};   // for French Fries
 
     static {
         SIZES.put("Small", 0.0);
@@ -34,6 +35,16 @@ public class Customization {
         return c;
     }
 
+    /** Flavor-only choice (French Fries): no size, temperature, milk or sweetness, just the flavor. A blank size marks it. */
+    public static Customization forFlavor(String flavor) {
+        Customization c = new Customization();
+        c.size = ""; c.temperature = ""; c.milkType = ""; c.sweetness = "";
+        c.addOns.add(flavor);
+        return c;
+    }
+
+    public boolean isFlavorOnly() { return size.isEmpty(); }
+
     public double getExtraCost() {
         double extra = SIZES.getOrDefault(size, 0.0) + MILKS.getOrDefault(milkType, 0.0);
         for (String a : addOns) extra += ADD_ONS.getOrDefault(a, 0.0);
@@ -41,6 +52,7 @@ public class Customization {
     }
 
     public String summary() {
+        if (isFlavorOnly()) return "Flavor: " + String.join(", ", addOns);
         StringBuilder sb = new StringBuilder(size + " \u2022 " + temperature + " \u2022 " + milkType + " milk \u2022 " + sweetness + " sweet");
         if (!addOns.isEmpty()) sb.append(" \u2022 + ").append(String.join(", ", addOns));
         return sb.toString();

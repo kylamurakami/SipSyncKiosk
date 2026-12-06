@@ -173,7 +173,15 @@ public class CustomerFrame extends JFrame {
         Theme.Btn add = new Theme.Btn("Add to Cart");
         add.setMargin(new Insets(8, 8, 8, 8));
         add.setEnabled(it.isAvailable());
-        add.addActionListener(e -> addToCart(it, Customization.defaultFor(it)));
+        if (it.hasFlavors()) {
+            // French Fries: the customer picks a flavor first
+            add.addActionListener(e -> {
+                String flavor = FlavorDialog.choose(this, it);
+                if (flavor != null) addToCart(it, Customization.forFlavor(flavor));
+            });
+        } else {
+            add.addActionListener(e -> addToCart(it, Customization.defaultFor(it)));
+        }
         btns.add(add);
         if (it.isDrink()) {
             Theme.Btn custom = Theme.Btn.outline("Customize");
